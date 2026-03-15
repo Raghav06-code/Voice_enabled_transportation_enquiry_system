@@ -1,21 +1,54 @@
 import sounddevice as sd
 import wave
-import whisper
 import pyttsx3
 import json
+import sys
+from faster_whisper import WhisperModel
+
+def _safe_stdout_print(*args, **kwargs):
+    try:
+        print(*args, file=sys.stdout, **kwargs)
+    except OSError:
+        # Some environments (like Streamlit subprocesses) may have stdout closed.
+        pass
 
 # -----------------------------
 # Speak Function
 # -----------------------------
-def speak(text, lang="en"):
-    print(f"🔊 Assistant ({lang}):", text)
-    engine = pyttsx3.init(driverName='sapi5')
-    engine.setProperty('rate', 150)
-    engine.setProperty('volume', 1.0)
-    voices = engine.getProperty('voices')
-    engine.setProperty('voice', voices[0].id)
-    engine.say(text)
-    engine.runAndWait()
+def speak(text, lang="en", output_file=None):
+    """Speak text out loud and optionally save the output as a WAV file."""
+    _safe_stdout_print(f"Assistant ({lang}):", text)
+
+    try:
+        engine = pyttsx3.init(driverName='sapi5')
+        engine.setProperty('rate', 150)
+        engine.setProperty('volume', 1.0)
+
+        voices = engine.getProperty('voices')
+
+        # Pick voice based on language
+        if lang == "ta":  # Tamil
+            for v in voices:
+                if "Tamil" in v.name:
+                    engine.setProperty('voice', v.id)
+                    break
+        elif lang == "hi":  # Hindi
+            for v in voices:
+                if "Hindi" in v.name:
+                    engine.setProperty('voice', v.id)
+                    break
+        else:  # Default English
+            engine.setProperty('voice', voices[0].id)
+
+        if output_file:
+            engine.save_to_file(text, output_file)
+        else:
+            engine.say(text)
+
+        engine.runAndWait()
+
+    except Exception as e:
+        print(f"TTS error: {e}", file=sys.stderr)
 
 # -----------------------------
 # Transport Data
@@ -59,6 +92,10 @@ responses = {
 }
 
 def transport_query(text, lang="en"):
+    # fallback if detected language not in responses
+    if lang not in responses:
+        lang = "en"
+
     text = text.lower()
     if "bus" in text or "பேருந்து" in text or "बस" in text:
         if "chennai" in text or "சென்னை" in text or "चेन्नई" in text:
@@ -76,12 +113,11 @@ def transport_query(text, lang="en"):
             return responses[lang]["not_found"]
     else:
         return responses[lang]["not_found"]
-
 # -----------------------------
 # Record Audio
 # -----------------------------
 def record_audio(filename="temp.wav", duration=5, samplerate=16000):
-    print("🎤 Recording... Speak now")
+    _safe_stdout_print("Recording... Speak now")
     audio = sd.rec(int(duration * samplerate), samplerate=samplerate, channels=1, dtype='int16')
     sd.wait()
     wave_file = wave.open(filename, 'wb')
@@ -90,32 +126,48 @@ def record_audio(filename="temp.wav", duration=5, samplerate=16000):
     wave_file.setframerate(samplerate)
     wave_file.writeframes(audio.tobytes())
     wave_file.close()
-    print("⏳ Processing...")
+    _safe_stdout_print("Processing...")
     return filename
 
 # -----------------------------
-# Whisper Transcription with Auto Language Detection
+# Faster-Whisper Transcription with Auto Language Detection
 # -----------------------------
 def transcribe_whisper(filename="temp.wav"):
-    model = whisper.load_model("small")
-    result = model.transcribe(filename, fp16=False)  # auto-detect language
-    text = result["text"].strip()
-    lang = result.get("language", "en")  # detected language
-    print(f"📝 Whisper Recognized ({lang}):", text)
+    model = WhisperModel("small", device="cpu", compute_type="int8")
+    segments, info = model.transcribe(filename)
+
+    text = " ".join([seg.text for seg in segments]).strip()
+    lang = info.language
+
+    _safe_stdout_print(f"Faster-Whisper Recognized ({lang}):", text)
     return text, lang
 
 # -----------------------------
-# Single Run Function (for Node.js or Flask)
+# Loop Run Function
 # -----------------------------
-def run_once():
-    filename = record_audio(duration=5)
-    text, lang = transcribe_whisper(filename)
-    if "stop" in text.lower() or "நிறுத்து" in text.lower() or "रुक" in text.lower():
-        reply = "Goodbye!"
-    else:
+def run_loop():
+    while True:
+        filename = record_audio(duration=5)
+        text, lang = transcribe_whisper(filename)
+
+        if not text.strip():
+            reply = "I didn't catch that. Please try again and speak clearly into the microphone."
+            speak(reply, lang=lang)   # speak directly
+            continue
+
+        if "stop" in text.lower() or "நிறுத்து" in text.lower() or "रुक" in text.lower():
+            reply = "Goodbye!"
+            speak(reply, lang=lang)
+            break  # exit loop
+
+        # Normal transport query
         reply = transport_query(text, lang=lang)
-    return text, lang, reply
+        speak(reply, lang=lang)   # speak directly
 
 if __name__ == "__main__":
-    text, lang, reply = run_once()
-    print(json.dumps({"text": text, "lang": lang, "reply": reply}))
+    try:
+        run_loop()
+    except Exception:
+        import traceback
+        traceback.print_exc()
+        sys.exit(1)

@@ -3,7 +3,6 @@ from pinecone import Pinecone
 pc = Pinecone(api_key="pcsk_5QySiC_JxFeBAE4Q9dnX2HNP8kPDpbsGDnXhhY4K8KDnBGC97rsRguLC7eQSN5JXEFTuWh")
 index = pc.Index("transport-enquiry")
 
-# Ensure we use the index's configured dimension when building vectors for upsert.
 stats = index.describe_index_stats()
 dimension = stats.get("dimension")
 print(stats)
@@ -18,7 +17,6 @@ def make_vector(value: float, dim: int) -> list[float]:
     """
     return [value] * dim
 
-# English namespace
 english_data = [
     {"id": "bus_chennai", "values": make_vector(0.1, dimension), "metadata": {"text": "Next bus to Chennai is at 08:00 from platform 1."}},
     {"id": "bus_madurai", "values": make_vector(0.2, dimension), "metadata": {"text": "Next bus to Madurai is at 09:30 from platform 2."}},
@@ -32,7 +30,6 @@ english_data = [
 index.upsert(vectors=english_data, namespace="english")
 
 
-# Tamil namespace
 tamil_data = [
     {"id": "bus_chennai", "values": make_vector(0.1, dimension), "metadata": {"text": "சென்னைக்கு அடுத்த பேருந்து காலை 08:00 மணிக்கு பிளாட்பார்ம் 1ல் உள்ளது."}},
     {"id": "bus_madurai", "values": make_vector(0.2, dimension), "metadata": {"text": "மதுரைக்கு அடுத்த பேருந்து காலை 09:30 மணிக்கு பிளாட்பார்ம் 2ல் உள்ளது."}},
@@ -46,7 +43,6 @@ tamil_data = [
 index.upsert(vectors=tamil_data, namespace="tamil")
 
 
-# Hindi namespace
 hindi_data = [
     {"id": "bus_chennai", "values": make_vector(0.1, dimension), "metadata": {"text": "चेन्नई के लिए अगली बस सुबह 08:00 बजे प्लेटफॉर्म 1 से है।"}},
     {"id": "bus_madurai", "values": make_vector(0.2, dimension), "metadata": {"text": "मदुरै के लिए अगली बस सुबह 09:30 बजे प्लेटफॉर्म 2 से है।"}},
@@ -59,4 +55,26 @@ hindi_data = [
 
 index.upsert(vectors=hindi_data, namespace="hindi")
 
-print("Data uploaded with separate namespaces")
+conv_data = [
+    {"id": "who_are_you", "values": make_vector(0.9, dimension), "metadata": {"text": "I am your Voice-Based Transport Enquiry System. I can help you find routes, check vehicle details, and lookup station info."}},
+    {"id": "whatsapp_help", "values": make_vector(0.8, dimension), "metadata": {"text": "While I am a voice assistant for transport, I can help you find bus and train timings just like a helpful WhatsApp bot!"}}
+]
+index.upsert(vectors=conv_data, namespace="english")
+
+def query_pinecone(text, namespace="en"):
+    ns_map = {"en": "english", "ta": "tamil", "hi": "hindi"}
+    target_ns = ns_map.get(namespace, "english")
+    
+    if "who" in text.lower() or "what" in text.lower() or "assistant" in text.lower():
+        vec = make_vector(0.9, dimension)
+    elif "whatsapp" in text.lower():
+        vec = make_vector(0.8, dimension)
+    else:
+        return None
+        
+    results = index.query(vector=vec, top_k=1, include_metadata=True, namespace=target_ns)
+    if results and results.get("matches"):
+        return results["matches"][0]["metadata"]["text"]
+    return None
+
+print("Data uploaded with separate namespaces and query function ready.")

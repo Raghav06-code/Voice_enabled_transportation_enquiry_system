@@ -1,4 +1,10 @@
 streamlit
+mysql-connector-python
+SpeechRecognition
+gTTS
+pygame
+numpy
 sounddevice
-pyttsx3
-openai-whisper
+pandas
+scipy
+pyaudio

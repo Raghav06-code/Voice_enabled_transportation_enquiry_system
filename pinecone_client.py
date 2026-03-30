@@ -11,11 +11,14 @@ if not dimension:
     raise RuntimeError("Unable to determine index dimension from describe_index_stats().")
 
 def make_vector(value: float, dim: int) -> list[float]:
-    """Create a vector of length `dim` filled with `value`.
-
-    This is a placeholder; in production you should generate real embeddings.
-    """
-    return [value] * dim
+    """Create a vector to mock real embeddings."""
+    idx = int(round(value * 10))
+    vec = [0.0] * dim
+    if idx < dim:
+        vec[idx] = 1.0
+    else:
+        vec[0] = 1.0
+    return vec
 
 english_data = [
     {"id": "bus_chennai", "values": make_vector(0.1, dimension), "metadata": {"text": "Next bus to Chennai is at 08:00 from platform 1."}},
@@ -65,9 +68,24 @@ def query_pinecone(text, namespace="en"):
     ns_map = {"en": "english", "ta": "tamil", "hi": "hindi"}
     target_ns = ns_map.get(namespace, "english")
     
-    if "who" in text.lower() or "what" in text.lower() or "assistant" in text.lower():
+    text_lower = text.lower()
+    if "chennai" in text_lower:
+        vec = make_vector(0.1, dimension)
+    elif "madurai" in text_lower:
+        vec = make_vector(0.2, dimension)
+    elif "salem" in text_lower:
+        vec = make_vector(0.3, dimension)
+    elif "karur" in text_lower:
+        vec = make_vector(0.4, dimension)
+    elif "namakkal" in text_lower:
+        vec = make_vector(0.5, dimension)
+    elif "thanjavur" in text_lower:
+        vec = make_vector(0.6, dimension)
+    elif "trichy" in text_lower:
+        vec = make_vector(0.7, dimension)
+    elif "who" in text_lower or "what" in text_lower or "assistant" in text_lower:
         vec = make_vector(0.9, dimension)
-    elif "whatsapp" in text.lower():
+    elif "whatsapp" in text_lower:
         vec = make_vector(0.8, dimension)
     else:
         return None

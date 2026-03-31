@@ -15,8 +15,6 @@ st.set_page_config(
 
 st.markdown("""
 <style>
-    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
-    
     html, body, [data-testid="stAppViewContainer"] {
         font-family: 'Inter', sans-serif;
         background-color: #f0f2f6;
@@ -51,7 +49,6 @@ st.markdown("""
         box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
     }
 
-    /* Professional Auth Container targeting Streamlit native components */
     [data-testid="stVerticalBlockBorderWrapper"] {
         max-width: 500px;
         margin: 40px auto;
@@ -76,7 +73,6 @@ st.markdown("""
         font-size: 0.95rem;
     }
 
-    /* Better Buttons */
     .stButton button {
         border-radius: 12px !important;
         font-weight: 600 !important;
@@ -88,7 +84,6 @@ st.markdown("""
         box-shadow: 0 8px 20px rgba(0,0,0,0.1);
     }
 
-    /* Input Fields */
     .stTextInput input {
         border-radius: 12px !important;
         background-color: #f8fafc !important;
@@ -328,22 +323,17 @@ with chat_placeholder:
                                         st.rerun()
                                     else:
                                         st.error("Cancellation failed.")
-                                col_act1, col_act2 = st.columns(2)
-                                with col_act1:
-                                    if st.button(ui["email_btn"], key=f"email_{msg_idx}_{i}_{res['ticket_id']}", use_container_width=True):
-                                        with st.spinner("Sending email..."):
-                                            ok = send_ticket_email(
-                                                st.session_state.user.get('email', ''),
-                                                st.session_state.user['name'],
-                                                res
-                                            )
-                                        if ok:
-                                            st.toast(ui["email_sent"], icon="📧")
-                                        else:
-                                            st.error("Email failed — fill in SMTP_USER & SMTP_PASS in voice_control.py or check your App Password.")
-                                with col_act2:
-                                    if st.button(ui["call_btn"], key=f"call_{msg_idx}_{i}_{res['ticket_id']}", use_container_width=True):
-                                        st.toast(ui["call_init"], icon="📞")
+                                if st.button(ui["email_btn"], key=f"email_{msg_idx}_{i}_{res['ticket_id']}", use_container_width=True):
+                                    with st.spinner("Sending email..."):
+                                        ok = send_ticket_email(
+                                            st.session_state.user.get('email', ''),
+                                            st.session_state.user['name'],
+                                            res
+                                        )
+                                    if ok:
+                                        st.toast(ui["email_sent"], icon="📧")
+                                    else:
+                                        st.error("Email failed — fill in SMTP_USER & SMTP_PASS in voice_control.py or check your App Password.")
                     elif "location" in res and "city" in res:
                         c1, c2 = st.columns([4, 1.5])
                         with c1:

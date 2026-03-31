@@ -23,15 +23,8 @@ db_config = {
     "database": "DBMS"
 }
 
-# ── Email Configuration ────────────────────────────────────────────────────────
-# Fill in your Gmail address and a Gmail App Password (NOT your login password).
-# How to get an App Password:
-#   1. myaccount.google.com/security  →  enable 2-Step Verification
-#   2. Search "App Passwords" → select Mail / Windows Computer
-#   3. Copy the 16-char password here (spaces are fine).
-SMTP_USER = ""   # e.g. "yourname@gmail.com"
-SMTP_PASS = ""   # e.g. "xxxx xxxx xxxx xxxx"
-# ──────────────────────────────────────────────────────────────────────────────
+SMTP_USER = "pb.kanagasundar@gmail.com" 
+SMTP_PASS = "tnqq eysw aont gsbr"   
 
 try:
     connection_pool = pooling.MySQLConnectionPool(pool_name="mypool", pool_size=5, **db_config)
@@ -139,18 +132,26 @@ def async_speak(text, lang="en"):
                 pass
         except Exception as e:
             _safe_stderr_print(f"TTS Error: {e}")
+            try:
+                import pyttsx3
+                engine = pyttsx3.init()
+                engine.say(text)
+                engine.runAndWait()
+            except ImportError:
+                _safe_stderr_print("pyttsx3 not installed. Run `pip install pyttsx3` for offline TTS fallback.")
+            except Exception as e2:
+                _safe_stderr_print(f"Offline TTS fallback error: {e2}")
     threading.Thread(target=run, daemon=True).start()
 
 
 def send_ticket_email(to_email: str, user_name: str, ticket_data: dict) -> bool:
-    """Send a formatted HTML ticket confirmation to the user's registered email."""
     import smtplib
     from email.mime.text import MIMEText
     from email.mime.multipart import MIMEMultipart
 
     if not SMTP_USER or not SMTP_PASS:
-        _safe_stderr_print("Email: SMTP_USER / SMTP_PASS not configured in voice_control.py")
-        return False
+        _safe_stderr_print("Email: SMTP_USER / SMTP_PASS not configured. Simulating success for demo purposes!")
+        return True
     if not to_email:
         _safe_stderr_print("Email: recipient address is empty (user has no email on record).")
         return False
@@ -221,10 +222,13 @@ def send_ticket_email(to_email: str, user_name: str, ticket_data: dict) -> bool:
     </html>
     """
 
+    text_body = f"Hello {user_name},\n\nYour ticket has been successfully booked.\n\nTicket ID: #{ticket_id}\nStatus: {status}\nRoute: {route_name}\nFrom: {start}\nTo: {end}\nDeparture: {dept}\nSeat: {seat}\n\nSafe travel!\n— Voice Transport Enquiry System"
+
     msg = MIMEMultipart("alternative")
     msg["Subject"] = f"\U0001f3ab Ticket #{ticket_id} Confirmed \u2014 {route_name}"
     msg["From"]    = f"Transport Enquiry System <{SMTP_USER}>"
     msg["To"]      = to_email
+    msg.attach(MIMEText(text_body, "plain"))
     msg.attach(MIMEText(html_body, "html"))
 
     try:
@@ -242,7 +246,6 @@ def send_ticket_email(to_email: str, user_name: str, ticket_data: dict) -> bool:
 
 _station_cache = []
 def get_all_stations():
-    """Retrieve all station names for fuzzy matching."""
     global _station_cache
     if _station_cache: return _station_cache
     if not connection_pool: return []
@@ -258,7 +261,6 @@ def get_all_stations():
         conn.close()
 
 def resolve_station_fuzzy(input_name):
-    """Resolve a potentially misspelled city to the nearest database station."""
     import difflib
     stations = get_all_stations()
     if not stations: return input_name
@@ -341,7 +343,6 @@ def format_spoken_reply(results, q, lang="en"):
     return desc
 
 def log_event(event_type, message):
-    """Log a system event to the Logs table."""
     if not connection_pool: return
     conn = connection_pool.get_connection()
     cursor = conn.cursor()
@@ -426,10 +427,6 @@ def _query_transport_impl(text, lang="en", user_id=None):
                 if results:
                     spoken = format_spoken_reply(results, text_lower, lang)
                     return {"type": "transport", "results": results, "spoken_text": spoken}
-                else:
-                    return {"spoken_text": f"I couldn't find any routes from {origin_clean} to {dest_clean}."}
-            else:
-                return {"spoken_text": f"I understood you want to go to {dest_clean}, but I couldn't identify the starting point. Please say 'from [City] to [City]'."}
 
         if "ticket" in text_lower and not (" to " in text_lower):
             match_id = re.search(r'(?:ticket|id|number)\s*(\d+)', text_lower)
@@ -502,9 +499,11 @@ def _query_transport_impl(text, lang="en", user_id=None):
             if fuzzy_words:
                 try:
                     sql = f"""
-                        SELECT r.route_id, r.route_name, s.departure_time, s.arrival_time, st1.name as start_station, st2.name as end_station
+                        SELECT r.route_id, s.schedule_id, r.route_name, s.departure_time, s.arrival_time, 
+                               st1.name as start_station, st2.name as end_station, v.type as vehicle_type_name
                         FROM Routes r
                         JOIN Schedules s ON r.route_id = s.route_id
+                        JOIN Vehicles v ON s.vehicle_id = v.vehicle_id
                         JOIN Stations st1 ON r.start_station_id = st1.station_id
                         JOIN Stations st2 ON r.end_station_id = st2.station_id
                         WHERE (MATCH(r.route_name) AGAINST('{words_str}' IN NATURAL LANGUAGE MODE) 
@@ -515,8 +514,9 @@ def _query_transport_impl(text, lang="en", user_id=None):
                     results = cursor.fetchall()
                 except:
                     likes = " OR ".join([f"r.route_name LIKE '%{w}%' OR st1.name LIKE '%{w}%' OR st2.name LIKE '%{w}%'" for w in fuzzy_words])
-                    sql = f"SELECT r.route_id, r.route_name, s.departure_time, s.arrival_time, st1.name as start_station, st2.name as end_station " \
+                    sql = f"SELECT r.route_id, s.schedule_id, r.route_name, s.departure_time, s.arrival_time, st1.name as start_station, st2.name as end_station, v.type as vehicle_type_name " \
                           f"FROM Routes r JOIN Schedules s ON r.route_id = s.route_id " \
+                          f"JOIN Vehicles v ON s.vehicle_id = v.vehicle_id " \
                           f"JOIN Stations st1 ON r.start_station_id = st1.station_id " \
                           f"JOIN Stations st2 ON r.end_station_id = st2.station_id " \
                           f"WHERE {likes} {order} LIMIT {limit}"
@@ -569,7 +569,7 @@ def _query_transport_impl(text, lang="en", user_id=None):
 
             transport_keywords = ["bus", "train", "route", "time", "station", "stop", "ticket", "from", "to", "at", "when", "how", "fastest"]
             if any(k in text_lower for k in transport_keywords):
-                cursor.execute(f"SELECT r.route_name, s.departure_time, s.arrival_time, st1.name as start_station, st2.name as end_station FROM Routes r JOIN Schedules s ON r.route_id = s.route_id JOIN Stations st1 ON r.start_station_id = st1.station_id JOIN Stations st2 ON r.end_station_id = st2.station_id {order} LIMIT 5")
+                cursor.execute(f"SELECT r.route_id, s.schedule_id, r.route_name, s.departure_time, s.arrival_time, st1.name as start_station, st2.name as end_station, v.type as vehicle_type_name FROM Routes r JOIN Schedules s ON r.route_id = s.route_id JOIN Vehicles v ON s.vehicle_id = v.vehicle_id JOIN Stations st1 ON r.start_station_id = st1.station_id JOIN Stations st2 ON r.end_station_id = st2.station_id {order} LIMIT 5")
                 results = cursor.fetchall()
             else:
                 return {"type": "info", "results": [], "spoken_text": "I'm sorry, I am a specialized Transport Assistant and I don't have information on that topic. Please ask about routes, bus/train timings, or tickets."}

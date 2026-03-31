@@ -1,0 +1,76 @@
+--- Table: enquiries ---
+('enquiry_id', 'int', 'NO', 'PRI', None, 'auto_increment')
+('user_id', 'int', 'YES', 'MUL', None, '')
+('query_text', 'text', 'NO', '', None, '')
+('query_time', 'timestamp', 'YES', '', 'CURRENT_TIMESTAMP', 'DEFAULT_GENERATED')
+('response_text', 'text', 'YES', '', None, '')
+('language_detected', 'varchar(10)', 'YES', '', None, '')
+
+--- Table: languages ---
+('lang_code', 'varchar(10)', 'NO', 'PRI', None, '')
+('lang_name', 'varchar(50)', 'NO', '', None, '')
+
+--- Table: logs ---
+('log_id', 'int', 'NO', 'PRI', None, 'auto_increment')
+('event_type', 'varchar(50)', 'YES', '', None, '')
+('message', 'text', 'YES', '', None, '')
+('timestamp', 'timestamp', 'YES', '', 'CURRENT_TIMESTAMP', 'DEFAULT_GENERATED')
+
+--- Table: route_stops ---
+('id', 'int', 'NO', 'PRI', None, 'auto_increment')
+('route_id', 'int', 'NO', 'MUL', None, '')
+('station_id', 'int', 'NO', 'MUL', None, '')
+('stop_order', 'int', 'NO', '', None, '')
+
+--- Table: routes ---
+('route_id', 'int', 'NO', 'PRI', None, 'auto_increment')
+('route_name', 'varchar(100)', 'NO', 'MUL', None, '')
+('start_station_id', 'int', 'YES', 'MUL', None, '')
+('end_station_id', 'int', 'YES', 'MUL', None, '')
+
+--- Table: schedules ---
+('schedule_id', 'int', 'NO', 'PRI', None, 'auto_increment')
+('route_id', 'int', 'NO', 'MUL', None, '')
+('vehicle_id', 'int', 'NO', 'MUL', None, '')
+('departure_time', 'time', 'NO', '', None, '')
+('arrival_time', 'time', 'NO', '', None, '')
+('frequency', 'varchar(50)', 'YES', '', None, '')
+
+--- Table: stations ---
+('station_id', 'int', 'NO', 'PRI', None, 'auto_increment')
+('name', 'varchar(100)', 'NO', 'MUL', None, '')
+('location', 'varchar(255)', 'YES', '', None, '')
+('city', 'varchar(100)', 'YES', 'MUL', None, '')
+('latitude', 'decimal(9,6)', 'YES', '', None, '')
+('longitude', 'decimal(9,6)', 'YES', '', None, '')
+
+--- Table: tickets ---
+('ticket_id', 'int', 'NO', 'PRI', None, 'auto_increment')
+('user_id', 'int', 'NO', 'MUL', None, '')
+('route_id', 'int', 'NO', 'MUL', None, '')
+('schedule_id', 'int', 'NO', 'MUL', None, '')
+('seat_number', 'varchar(10)', 'YES', '', None, '')
+('booking_time', 'timestamp', 'YES', '', 'CURRENT_TIMESTAMP', 'DEFAULT_GENERATED')
+('status', "enum('Booked','Cancelled','Completed')", 'YES', '', 'Booked', '')
+
+--- Table: users ---
+('user_id', 'int', 'NO', 'PRI', None, 'auto_increment')
+('name', 'varchar(100)', 'YES', '', None, '')
+('phone', 'varchar(15)', 'YES', '', None, '')
+('email', 'varchar(100)', 'YES', '', None, '')
+('preferred_language', 'varchar(10)', 'YES', '', None, '')
+('password', 'varchar(255)', 'NO', '', None, '')
+
+--- Table: vehicles ---
+('vehicle_id', 'int', 'NO', 'PRI', None, 'auto_increment')
+('vehicle_type', "enum('Bus','Train')", 'NO', '', None, '')
+('capacity', 'int', 'YES', '', None, '')
+('registration_number', 'varchar(50)', 'YES', 'UNI', None, '')
+('type', 'varchar(50)', 'YES', '', None, '')
+
+--- Table: voice_settings ---
+('setting_id', 'int', 'NO', 'PRI', None, 'auto_increment')
+('user_id', 'int', 'NO', 'MUL', None, '')
+('voice_type', 'varchar(50)', 'YES', '', None, '')
+('fallback_language', 'varchar(10)', 'YES', 'MUL', None, '')
+

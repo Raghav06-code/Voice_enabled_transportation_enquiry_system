@@ -8,3 +8,6 @@ sounddevice
 pandas
 scipy
 pyaudio
+flask
+flask-cors
+requests
